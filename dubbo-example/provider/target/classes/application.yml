@@ -1,0 +1,35 @@
+spring:
+  application:
+    name: dubbo-provider
+
+server:
+  port: 8081
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+dubbo:
+  application:
+    name: ${DUBBO_APPLICATION_NAME:dubbo-provider}
+    qos-enable: false
+    metadata-type: local
+    register-mode: interface
+  registry:
+    address: N/A
+    register: false
+    subscribe: false
+    check: false
+    use-as-config-center: false
+    use-as-metadata-report: false
+  protocol:
+    name: tri
+    port: 50051
+  scan:
+    base-packages: org.apache.dubbo.example.provider
+
+logging:
+  level:
+    org.apache.dubbo: INFO

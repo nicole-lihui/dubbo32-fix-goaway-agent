@@ -1,0 +1,17 @@
+org/apache/dubbo/agent/GoAwayFixAgent$1.class
+org/apache/dubbo/agent/ReflectionSupport.class
+org/apache/dubbo/agent/DoConnectGuardAdvice.class
+org/apache/dubbo/agent/GoAwayFixAgent$3.class
+org/apache/dubbo/agent/TripleGoAwayStreamAdvice.class
+org/apache/dubbo/agent/GoAwayFixAgent.class
+org/apache/dubbo/agent/RuntimeClassInjector.class
+org/apache/dubbo/agent/AwaitChannelRuntime.class
+org/apache/dubbo/agent/GoAwayFixAgent$4.class
+org/apache/dubbo/agent/GoAwayMigrationRuntime.class
+org/apache/dubbo/agent/DoCloseRuntime.class
+org/apache/dubbo/agent/DoCloseAdvice.class
+org/apache/dubbo/agent/OnConnectedAdvice.class
+org/apache/dubbo/agent/GoAwayFixAgent$2.class
+org/apache/dubbo/agent/GoAwayMigrationAdvice.class
+org/apache/dubbo/agent/AwaitChannelAdvice.class
+org/apache/dubbo/agent/OnConnectedRuntime.class

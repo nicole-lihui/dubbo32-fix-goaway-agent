@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <groupId>org.apache.dubbo.agent</groupId>
+  <artifactId>dubbo32-fix-goaway-agent</artifactId>
+  <version>1.0.0</version>
+  <packaging>jar</packaging>
+  <description>
+    Java Agent that patches Dubbo 3.2.10 to implement graceful HTTP/2 GOAWAY migration,
+    eliminating the "no provider available" request failure window.
+    Backport of apache/dubbo#16345 via ByteBuddy bytecode injection.
+  </description>
+
+  <properties>
+    <maven.compiler.source>8</maven.compiler.source>
+    <maven.compiler.target>8</maven.compiler.target>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <bytebuddy.version>1.14.18</bytebuddy.version>
+    <!-- Match Dubbo 3.2.10 exact versions -->
+    <dubbo.version>3.2.10</dubbo.version>
+    <netty.version>4.1.101.Final</netty.version>
+  </properties>
+
+  <dependencies>
+    <!--
+      ByteBuddy is shaded into the fat-jar so the agent is fully self-contained.
+      Relocation avoids conflicts with any ByteBuddy version already on the target classpath.
+    -->
+    <dependency>
+      <groupId>net.bytebuddy</groupId>
+      <artifactId>byte-buddy</artifactId>
+      <version>${bytebuddy.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>net.bytebuddy</groupId>
+      <artifactId>byte-buddy-agent</artifactId>
+      <version>${bytebuddy.version}</version>
+    </dependency>
+
+    <!--
+      Dubbo / Netty are declared as "provided": they are only needed at compile time
+      for type-checking. At runtime the agent resolves these classes from the target
+      JVM's classpath — no duplication in the agent JAR.
+    -->
+    <dependency>
+      <groupId>org.apache.dubbo</groupId>
+      <artifactId>dubbo-remoting-netty4</artifactId>
+      <version>${dubbo.version}</version>
+      <scope>provided</scope>
+    </dependency>
+    <dependency>
+      <groupId>io.netty</groupId>
+      <artifactId>netty-all</artifactId>
+      <version>${netty.version}</version>
+      <scope>provided</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <!--
+        maven-shade-plugin: produce a single fat-jar containing ByteBuddy.
+        ByteBuddy is relocated under a private package to avoid clashing with
+        any existing ByteBuddy on the target application's classpath.
+      -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-shade-plugin</artifactId>
+        <version>3.5.2</version>
+        <executions>
+          <execution>
+            <phase>package</phase>
+            <goals><goal>shade</goal></goals>
+            <configuration>
+              <createDependencyReducedPom>false</createDependencyReducedPom>
+              <relocations>
+                <relocation>
+                  <pattern>net.bytebuddy</pattern>
+                  <shadedPattern>org.apache.dubbo.agent.shaded.bytebuddy</shadedPattern>
+                </relocation>
+              </relocations>
+              <transformers>
+                <!-- Write MANIFEST.MF entries required for a valid Java Agent -->
+                <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
+                  <manifestEntries>
+                    <Premain-Class>org.apache.dubbo.agent.GoAwayFixAgent</Premain-Class>
+                    <Agent-Class>org.apache.dubbo.agent.GoAwayFixAgent</Agent-Class>
+                    <Can-Redefine-Classes>true</Can-Redefine-Classes>
+                    <Can-Retransform-Classes>true</Can-Retransform-Classes>
+                    <Main-Class>org.apache.dubbo.agent.GoAwayFixAgent</Main-Class>
+                  </manifestEntries>
+                </transformer>
+              </transformers>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>

@@ -1,0 +1,32 @@
+# 在 Consumer sidecar 的 outbound listener :50051 上限制 Dubbo 应用侧 HTTP/2 连接，
+# 使 GOAWAY 直接发给 Dubbo（NettyConnectionHandler.onGoAway）。
+#
+# 说明：DestinationRule 只作用于 sidecar→provider 上游连接，sidecar 会静默轮换上游，
+# Dubbo 侧连接收不到 GOAWAY，因此无法复现 bug。
+#
+# 可选：kubectl apply -f k8s/07-envoyfilter-goaway-consumer-outbound.yaml
+apiVersion: networking.istio.io/v1alpha3
+kind: EnvoyFilter
+metadata:
+  name: dubbo-goaway-consumer-outbound
+  namespace: dubbo-demo
+spec:
+  workloadSelector:
+    labels:
+      component: dubbo-consumer
+  configPatches:
+  - applyTo: NETWORK_FILTER
+    match:
+      context: SIDECAR_OUTBOUND
+      listener:
+        portNumber: 50051
+        filterChain:
+          filter:
+            name: envoy.filters.network.http_connection_manager
+    patch:
+      operation: MERGE
+      value:
+        typed_config:
+          "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+          common_http_protocol_options:
+            max_requests_per_connection: 5

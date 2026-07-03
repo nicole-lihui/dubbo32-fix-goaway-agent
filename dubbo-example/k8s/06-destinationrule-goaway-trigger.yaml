@@ -1,0 +1,31 @@
+# 限制 Consumer sidecar → Provider sidecar 的上游连接池（sidecar 间连接）。
+# 注意：此 DR 不会把 GOAWAY 传给 Dubbo 应用；复现 bug 请用 07-envoyfilter-goaway-consumer-outbound.yaml。
+#
+# 可选：kubectl apply -f k8s/06-destinationrule-goaway-trigger.yaml
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata:
+  name: dubbo-goaway-trigger-no-agent
+  namespace: dubbo-demo
+spec:
+  host: dubbo-provider-no-agent.dubbo-demo.svc.cluster.local
+  trafficPolicy:
+    connectionPool:
+      tcp:
+        maxConnectionDuration: 30s
+      http:
+        maxRequestsPerConnection: 10
+---
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata:
+  name: dubbo-goaway-trigger-with-agent
+  namespace: dubbo-demo
+spec:
+  host: dubbo-provider-with-agent.dubbo-demo.svc.cluster.local
+  trafficPolicy:
+    connectionPool:
+      tcp:
+        maxConnectionDuration: 30s
+      http:
+        maxRequestsPerConnection: 10

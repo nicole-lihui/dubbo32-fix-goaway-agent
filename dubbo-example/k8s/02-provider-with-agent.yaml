@@ -1,0 +1,88 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dubbo-provider-with-agent
+  namespace: dubbo-demo
+  labels:
+    app: dubbo-provider-with-agent
+    component: dubbo-provider
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: dubbo-provider-with-agent
+  template:
+    metadata:
+      labels:
+        app: dubbo-provider-with-agent
+        component: dubbo-provider
+      annotations:
+        sidecar.istio.io/inject: "true"
+    spec:
+      initContainers:
+      - name: copy-agent
+        image: nicolelihui/demo-dubbo-agent:v0.2
+        imagePullPolicy: IfNotPresent
+        command:
+        - cp
+        - /agent/dubbo32-fix-goaway-agent-1.0.0.jar
+        - /opt/agent/
+        volumeMounts:
+        - name: agent-volume
+          mountPath: /opt/agent
+      containers:
+      - name: provider
+        image: nicolelihui/demo-dubbo:v0.2
+        imagePullPolicy: IfNotPresent
+        args: ["provider"]
+        ports:
+        - name: grpc-dubbo
+          containerPort: 50051
+          protocol: TCP
+        env:
+        - name: DUBBO_APPLICATION_NAME
+          value: "dubbo-provider-with-agent"
+        - name: JAVA_TOOL_OPTIONS
+          value: "-javaagent:/opt/agent/dubbo32-fix-goaway-agent-1.0.0.jar"
+        volumeMounts:
+        - name: agent-volume
+          mountPath: /opt/agent
+          readOnly: true
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "100m"
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+        readinessProbe:
+          httpGet:
+            path: /actuator/health
+            port: 8081
+          initialDelaySeconds: 20
+          periodSeconds: 10
+        livenessProbe:
+          httpGet:
+            path: /actuator/health
+            port: 8081
+          initialDelaySeconds: 40
+          periodSeconds: 20
+      volumes:
+      - name: agent-volume
+        emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dubbo-provider-with-agent
+  namespace: dubbo-demo
+  labels:
+    app: dubbo-provider-with-agent
+spec:
+  selector:
+    app: dubbo-provider-with-agent
+  ports:
+  - name: grpc-dubbo
+    port: 50051
+    targetPort: 50051
+    protocol: TCP

@@ -1,0 +1,68 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dubbo-provider-no-agent
+  namespace: dubbo-demo
+  labels:
+    app: dubbo-provider-no-agent
+    component: dubbo-provider
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: dubbo-provider-no-agent
+  template:
+    metadata:
+      labels:
+        app: dubbo-provider-no-agent
+        component: dubbo-provider
+      annotations:
+        sidecar.istio.io/inject: "true"
+    spec:
+      containers:
+      - name: provider
+        image: nicolelihui/demo-dubbo:v0.2
+        imagePullPolicy: IfNotPresent
+        args: ["provider"]
+        ports:
+        - name: grpc-dubbo
+          containerPort: 50051
+          protocol: TCP
+        env:
+        - name: DUBBO_APPLICATION_NAME
+          value: "dubbo-provider-no-agent"
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "100m"
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+        readinessProbe:
+          httpGet:
+            path: /actuator/health
+            port: 8081
+          initialDelaySeconds: 20
+          periodSeconds: 10
+        livenessProbe:
+          httpGet:
+            path: /actuator/health
+            port: 8081
+          initialDelaySeconds: 40
+          periodSeconds: 20
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dubbo-provider-no-agent
+  namespace: dubbo-demo
+  labels:
+    app: dubbo-provider-no-agent
+spec:
+  selector:
+    app: dubbo-provider-no-agent
+  ports:
+  - name: grpc-dubbo
+    port: 50051
+    targetPort: 50051
+    protocol: TCP

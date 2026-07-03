@@ -1,0 +1,94 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dubbo-consumer-with-agent
+  namespace: dubbo-demo
+  labels:
+    app: dubbo-consumer-with-agent
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: dubbo-consumer-with-agent
+  template:
+    metadata:
+      labels:
+        app: dubbo-consumer-with-agent
+        component: dubbo-consumer
+      annotations:
+        sidecar.istio.io/inject: "true"
+    spec:
+      initContainers:
+      - name: copy-agent
+        image: nicolelihui/demo-dubbo-agent:v0.2
+        imagePullPolicy: IfNotPresent
+        command:
+        - cp
+        - /agent/dubbo32-fix-goaway-agent-1.0.0.jar
+        - /opt/agent/
+        volumeMounts:
+        - name: agent-volume
+          mountPath: /opt/agent
+      containers:
+      - name: consumer
+        image: nicolelihui/demo-dubbo:v0.2
+        imagePullPolicy: IfNotPresent
+        args: ["consumer"]
+        ports:
+        - name: http
+          containerPort: 8080
+          protocol: TCP
+        env:
+        - name: DUBBO_APPLICATION_NAME
+          value: "dubbo-consumer-with-agent"
+        - name: CONSUMER_GROUP
+          value: "with-agent"
+        - name: DUBBO_PROVIDER_URL
+          value: "tri://dubbo-provider-with-agent.dubbo-demo.svc.cluster.local:50051"
+        - name: CONSUMER_SCHEDULE_DELAY
+          value: "200"
+        - name: JAVA_TOOL_OPTIONS
+          value: "-javaagent:/opt/agent/dubbo32-fix-goaway-agent-1.0.0.jar"
+        volumeMounts:
+        - name: agent-volume
+          mountPath: /opt/agent
+          readOnly: true
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "100m"
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+        readinessProbe:
+          httpGet:
+            path: /actuator/health
+            port: 8080
+          initialDelaySeconds: 20
+          periodSeconds: 10
+        livenessProbe:
+          httpGet:
+            path: /actuator/health
+            port: 8080
+          initialDelaySeconds: 40
+          periodSeconds: 20
+      volumes:
+      - name: agent-volume
+        emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dubbo-consumer-with-agent
+  namespace: dubbo-demo
+  labels:
+    app: dubbo-consumer-with-agent
+spec:
+  selector:
+    app: dubbo-consumer-with-agent
+  ports:
+  - name: http
+    port: 8080
+    targetPort: 8080
+    protocol: TCP
+  type: ClusterIP

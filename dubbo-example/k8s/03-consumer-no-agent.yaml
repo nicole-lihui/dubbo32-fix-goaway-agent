@@ -1,0 +1,74 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dubbo-consumer-no-agent
+  namespace: dubbo-demo
+  labels:
+    app: dubbo-consumer-no-agent
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: dubbo-consumer-no-agent
+  template:
+    metadata:
+      labels:
+        app: dubbo-consumer-no-agent
+        component: dubbo-consumer
+      annotations:
+        sidecar.istio.io/inject: "true"
+    spec:
+      containers:
+      - name: consumer
+        image: nicolelihui/demo-dubbo:v0.2
+        imagePullPolicy: IfNotPresent
+        args: ["consumer"]
+        ports:
+        - name: http
+          containerPort: 8080
+          protocol: TCP
+        env:
+        - name: DUBBO_APPLICATION_NAME
+          value: "dubbo-consumer-no-agent"
+        - name: CONSUMER_GROUP
+          value: "no-agent"
+        - name: DUBBO_PROVIDER_URL
+          value: "tri://dubbo-provider-no-agent.dubbo-demo.svc.cluster.local:50051"
+        - name: CONSUMER_SCHEDULE_DELAY
+          value: "200"
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "100m"
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+        readinessProbe:
+          httpGet:
+            path: /actuator/health
+            port: 8080
+          initialDelaySeconds: 20
+          periodSeconds: 10
+        livenessProbe:
+          httpGet:
+            path: /actuator/health
+            port: 8080
+          initialDelaySeconds: 40
+          periodSeconds: 20
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dubbo-consumer-no-agent
+  namespace: dubbo-demo
+  labels:
+    app: dubbo-consumer-no-agent
+spec:
+  selector:
+    app: dubbo-consumer-no-agent
+  ports:
+  - name: http
+    port: 8080
+    targetPort: 8080
+    protocol: TCP
+  type: ClusterIP
